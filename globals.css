@@ -1,0 +1,61 @@
+"use client";
+import { useState, useCallback } from "react";
+import Sidebar from "@/components/Sidebar";
+import ChatPanel from "@/components/ChatPanel";
+import { GeldPage, AanbevelingenPage, BuilderPage, BedrijvenPage, AdvertentiesPage, GegevensPage, LegalPage } from "@/components/pages";
+import type { Message } from "@/lib/data";
+
+const INIT_MSG: Message = {
+  role: "assistant",
+  content: "Hey! Ik ben de VentureOS AI. Zeg maar wat je wil veranderen aan het dashboard, of stel me een vraag over je bedrijven.\n\nIk help je met alles — van business ideeën tot advertentie scripts en KvK vragen. Wat kan ik voor je doen?",
+};
+
+export default function Dashboard() {
+  const [page, setPage] = useState("geld");
+  const [messages, setMessages] = useState<Message[]>([INIT_MSG]);
+  const [loading, setLoading] = useState(false);
+
+  const handleChat = useCallback(async (userMsg: string) => {
+    const newMessages: Message[] = [...messages, { role: "user", content: userMsg }];
+    setMessages(newMessages);
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: newMessages }),
+      });
+      const data = await res.json();
+      setMessages(prev => [...prev, { role: "assistant", content: data.reply }]);
+    } catch {
+      setMessages(prev => [...prev, { role: "assistant", content: "Er ging iets mis. Controleer je verbinding en probeer opnieuw." }]);
+    }
+
+    setLoading(false);
+  }, [messages]);
+
+  const renderPage = () => {
+    const props = { onChat: handleChat };
+    switch (page) {
+      case "geld":      return <GeldPage {...props} />;
+      case "recs":      return <AanbevelingenPage {...props} />;
+      case "builder":   return <BuilderPage {...props} />;
+      case "bedrijven": return <BedrijvenPage {...props} />;
+      case "ads":       return <AdvertentiesPage {...props} />;
+      case "gegevens":  return <GegevensPage {...props} />;
+      case "legal":     return <LegalPage {...props} />;
+      default:          return <GeldPage {...props} />;
+    }
+  };
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "190px 1fr 300px", height: "100vh", overflow: "hidden" }}>
+      <Sidebar active={page} setActive={setPage} />
+      <main style={{ overflowY: "auto", padding: "22px 24px" }}>
+        {renderPage()}
+      </main>
+      <ChatPanel messages={messages} onSend={handleChat} loading={loading} />
+    </div>
+  );
+}
